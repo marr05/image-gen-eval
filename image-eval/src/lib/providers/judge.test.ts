@@ -1,7 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { ZodError } from "zod";
 import { APIConnectionError } from "@anthropic-ai/sdk";
-import { parseJudgeToolUse, JudgeParseError, isTransientOrParseError } from "./judge";
+import { CreditsExhaustedError } from "./errors";
+import { parseJudgeToolUse, JudgeParseError, isTransientOrParseError, judgeImage } from "./judge";
 
 describe("parseJudgeToolUse", () => {
   it("extracts and validates the tool input from Anthropic content blocks", () => {
@@ -56,5 +57,31 @@ describe("isTransientOrParseError", () => {
   it("does NOT retry a genuine logic bug (TypeError has no status)", () => {
     expect(isTransientOrParseError(new TypeError("cannot read property of undefined"))).toBe(false);
     expect(isTransientOrParseError(new Error("some unexpected error"))).toBe(false);
+  });
+  it("does NOT retry CreditsExhaustedError or Anthropic credit-balance 400", () => {
+    expect(isTransientOrParseError(new CreditsExhaustedError())).toBe(false);
+    expect(
+      isTransientOrParseError({
+        status: 400,
+        message: "Your credit balance is too low to access the Anthropic API.",
+      }),
+    ).toBe(false);
+    expect(isTransientOrParseError({ status: 401 })).toBe(false);
+  });
+});
+
+describe("judgeImage missing key", () => {
+  const prev = process.env.ANTHROPIC_API_KEY;
+  beforeEach(() => {
+    delete process.env.ANTHROPIC_API_KEY;
+  });
+  afterEach(() => {
+    if (prev === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = prev;
+  });
+  it("throws CreditsExhaustedError when key is missing", async () => {
+    await expect(
+      judgeImage({ imageB64: "AAAA", promptText: "x", customChecks: [] }),
+    ).rejects.toBeInstanceOf(CreditsExhaustedError);
   });
 });
