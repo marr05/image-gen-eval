@@ -1,0 +1,40 @@
+# dependencies
+node_modules/
+
+# builds / caches
+.next/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# env / secrets
+.env
+.env.local
+.env.*.local
+
+# databases & volume data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+
+# runtime-generated run images (live-run output; committed seed images under
+# image-eval/public/generated/seed/ are intentionally NOT ignored)
+run-images/
+public/generated/runs/
+
+# editor / OS
+.DS_Store
+*.swp
+.cursor/
+.claude/
+
+# logs
+*.log
+
+# python (stray)
+*.pyc
+__pycache__/
+.venv/

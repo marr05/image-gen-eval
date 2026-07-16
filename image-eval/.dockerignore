@@ -1,0 +1,10 @@
+node_modules
+.next
+data
+# Ignore ONLY live-generated run images — the committed demo images under
+# public/generated/seed/ MUST reach the build context (else the demo shows gray boxes).
+public/generated/runs
+.env
+# dist/ is produced INSIDE the builder (esbuild bundles the seed there); keep any stale
+# host dist/ out of the build context.
+dist

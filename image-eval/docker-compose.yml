@@ -1,0 +1,21 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "file:/app/data/prod.db"
+      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      IMAGE_MODEL: "${IMAGE_MODEL:-gpt-image-1}"
+      DEFAULT_SAMPLE_COUNT: "${DEFAULT_SAMPLE_COUNT:-5}"
+      REGRESSION_EFFECT_SIZE_THRESHOLD: "${REGRESSION_EFFECT_SIZE_THRESHOLD:-1.0}"
+    volumes:
+      # One volume holds BOTH the SQLite DB and live-run images (written to
+      # /app/data/run-images and served via /api/run-images, NOT static /public). This
+      # mirrors Railway's one-volume-per-service model and keeps run images persistent.
+      # The committed seed images are baked into the image (public/generated/seed) and need
+      # no volume — do NOT mount anything under /app/public or it would shadow them.
+      - eval-data:/app/data
+volumes:
+  eval-data:

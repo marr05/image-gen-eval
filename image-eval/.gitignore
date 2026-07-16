@@ -1,0 +1,13 @@
+node_modules
+.next
+.env
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/data
+public/generated/runs
+next-env.d.ts
+*.tsbuildinfo
+# esbuild-bundled seed artifact — produced inside the Docker builder (and by local dry-runs)
+dist

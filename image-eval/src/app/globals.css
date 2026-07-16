@@ -1,0 +1,6 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+/* Soft indigo wash fading to neutral — the main "less prototype" lever. bg-fixed keeps the
+   gradient anchored to the viewport so short and tall pages both look intentional. */
+body { @apply min-h-screen bg-gradient-to-b from-indigo-50 to-neutral-50 bg-fixed text-neutral-900; }

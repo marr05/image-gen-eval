@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Settings {
+  id            Int    @id @default(1)
+  imageModel    String @default("gpt-image-1")
+  defaultN      Int    @default(5)
+  rubricWeights String @default("{\"prompt_adherence\":0.4,\"visual_quality\":0.3,\"coherence\":0.3}")
+}
+
+model Prompt {
+  id                String          @id @default(cuid())
+  name              String
+  createdAt         DateTime        @default(now())
+  versions          PromptVersion[]
+  baselineVersionId String?
+}
+
+model PromptVersion {
+  id            String   @id @default(cuid())
+  promptId      String
+  prompt        Prompt   @relation(fields: [promptId], references: [id], onDelete: Cascade)
+  label         String
+  text          String
+  params        String
+  customChecks  String
+  rubricWeights String
+  isBaseline    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  runs          Run[]
+}
+
+model Run {
+  id               String        @id @default(cuid())
+  versionId        String
+  version          PromptVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  status           String        @default("pending")
+  sampleCount      Int
+  heartbeatAt      DateTime?
+  error            String?
+  meanScore        Float?
+  ciLower          Float?
+  ciUpper          Float?
+  verdict          String?
+  verdictMeanDiff  Float?
+  verdictCiLower   Float?
+  verdictCiUpper   Float?
+  customCheckDelta String?
+  totalCostUsd     Float?
+  createdAt        DateTime      @default(now())
+  completedAt      DateTime?
+  samples          Sample[]
+}
+
+model Sample {
+  id                 String  @id @default(cuid())
+  runId              String
+  run                Run     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  imageUrl           String
+  seed               Int?
+  imageLatencyMs     Int
+  imageCostUsd       Float?  // null = model not in the price map (never a fabricated $0)
+  dimensionScores    String
+  customCheckResults String
+  judgeRationale     String
+  compositeScore     Float
+  judgeCostUsd       Float
+  judgeLatencyMs     Int
+}
