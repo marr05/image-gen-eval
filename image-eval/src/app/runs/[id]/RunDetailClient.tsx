@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { RunDTO, SampleDTO } from "@/lib/types";
+import { CREDITS_EXHAUSTED_CODE } from "@/lib/providers/errors";
 import { LOW_CONFIDENCE_MAX_SAMPLES } from "@/lib/config";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { DifferenceCIPlot } from "@/components/DifferenceCIPlot";
@@ -62,7 +63,13 @@ export function RunDetailClient({ runId }: { runId: string }) {
           Generating &amp; judging {run.sampleCount} samples… this page updates live.
         </div>
       )}
-      {run.status === "failed" && <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">Run failed.</div>}
+      {run.status === "failed" && (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {run.error === CREDITS_EXHAUSTED_CODE
+            ? "API credits are currently used up. The seeded demo below still works. Add your own keys locally to run live."
+            : "Run failed."}
+        </div>
+      )}
 
       {run.status === "completed" && (
         <>

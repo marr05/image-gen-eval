@@ -48,6 +48,10 @@ describe("serializeRun (canonical outbound run shape)", () => {
     expect(out.customCheckDelta).toEqual(delta);
   });
 
+  it("passes error through for failed runs", () => {
+    expect(serializeRun(runRow({ status: "failed", error: "credits_exhausted" })).error).toBe("credits_exhausted");
+  });
+
   it("parses each sample's JSON-string columns into objects", () => {
     const out = serializeRun(runRow({
       samples: [{ dimensionScores: JSON.stringify({ prompt_adherence: 8 }), customCheckResults: JSON.stringify([{ criterion: "c", pass: true, note: "" }]) }],
