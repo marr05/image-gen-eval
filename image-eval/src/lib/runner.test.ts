@@ -1,6 +1,7 @@
 import { describe, it, expect, afterAll, vi } from "vitest";
 import { db } from "./db";
 import { executeRun } from "./runner";
+import { CreditsExhaustedError, CREDITS_EXHAUSTED_CODE } from "./providers/errors";
 
 async function makePromptWithBaselineRun() {
   const prompt = await db.prompt.create({
@@ -87,6 +88,55 @@ describe("executeRun", () => {
     expect(done.samples).toHaveLength(3); // guard against a vacuous per-sample loop below
     expect(done.totalCostUsd).toBeNull(); // total is genuinely unknown, not undercounted
     for (const s of done.samples) expect(s.imageCostUsd).toBeNull(); // stored verbatim, not 0
+    await db.prompt.delete({ where: { id: prompt.id } });
+  });
+
+  it("short-circuits the run and persists credits_exhausted when image gen is out of credits", async () => {
+    const prompt = await makePromptWithBaselineRun();
+    const version = await db.promptVersion.findFirstOrThrow({ where: { promptId: prompt.id } });
+    const run = await db.run.create({ data: { versionId: version.id, sampleCount: 5, status: "pending" } });
+
+    const deps = {
+      generateImage: vi.fn(async () => {
+        throw new CreditsExhaustedError();
+      }),
+      saveImage: vi.fn(async () => "/generated/runs/x.png"),
+      judgeImage: vi.fn(async () => {
+        throw new Error("judge should not be called");
+      }),
+    };
+
+    await expect(executeRun(run.id, deps)).rejects.toBeInstanceOf(CreditsExhaustedError);
+
+    const done = await db.run.findUniqueOrThrow({ where: { id: run.id }, include: { samples: true } });
+    expect(done.status).toBe("failed");
+    expect(done.error).toBe(CREDITS_EXHAUSTED_CODE);
+    expect(done.samples).toHaveLength(0);
+    // Best-effort: do not keep spending — with concurrency, at most generationConcurrency calls
+    expect(deps.generateImage.mock.calls.length).toBeLessThan(5);
+    expect(deps.judgeImage).not.toHaveBeenCalled();
+
+    await db.prompt.delete({ where: { id: prompt.id } });
+  });
+
+  it("short-circuits when the judge reports credits exhausted", async () => {
+    const prompt = await makePromptWithBaselineRun();
+    const version = await db.promptVersion.findFirstOrThrow({ where: { promptId: prompt.id } });
+    const run = await db.run.create({ data: { versionId: version.id, sampleCount: 3, status: "pending" } });
+
+    const deps = {
+      generateImage: vi.fn(async () => ({ b64: "AAAA", latencyMs: 10, costUsd: 0.04 })),
+      saveImage: vi.fn(async (_b64: string, id: string) => `/generated/runs/${id}.png`),
+      judgeImage: vi.fn(async () => {
+        throw new CreditsExhaustedError();
+      }),
+    };
+
+    await expect(executeRun(run.id, deps)).rejects.toBeInstanceOf(CreditsExhaustedError);
+    const done = await db.run.findUniqueOrThrow({ where: { id: run.id } });
+    expect(done.status).toBe("failed");
+    expect(done.error).toBe(CREDITS_EXHAUSTED_CODE);
+
     await db.prompt.delete({ where: { id: prompt.id } });
   });
 });
