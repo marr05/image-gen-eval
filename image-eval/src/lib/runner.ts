@@ -8,6 +8,7 @@ import { mapWithConcurrency } from "./concurrency";
 import { generateImage as realGenerate } from "./providers/image";
 import { judgeImage as realJudge } from "./providers/judge";
 import { saveImage as realSaveImage } from "./imageStore";
+import { CreditsExhaustedError, CREDITS_EXHAUSTED_CODE } from "./providers/errors";
 
 export interface Deps {
   generateImage: typeof realGenerate;
@@ -73,6 +74,7 @@ export async function executeRun(runId: string, depsOverride: Partial<Deps> = {}
         await db.run.update({ where: { id: runId }, data: { heartbeatAt: new Date() } });
         return { ok: true, i, img, imageUrl, judged, composite };
       } catch (e) {
+        if (e instanceof CreditsExhaustedError) throw e;
         return { ok: false, i, error: e instanceof Error ? e.message : String(e) };
       }
     });
@@ -171,7 +173,14 @@ export async function executeRun(runId: string, depsOverride: Partial<Deps> = {}
   } catch (e) {
     await db.run.update({
       where: { id: runId },
-      data: { status: "failed", error: e instanceof Error ? e.message : String(e) },
+      data: {
+        status: "failed",
+        error: e instanceof CreditsExhaustedError
+          ? CREDITS_EXHAUSTED_CODE
+          : e instanceof Error
+            ? e.message
+            : String(e),
+      },
     });
     throw e;
   }
